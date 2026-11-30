@@ -6,7 +6,7 @@
 
 A GitHub Action and local CLI for automated style guide compliance checking of [QuantEcon](https://quantecon.org) lecture materials using AI-powered analysis.
 
-Uses Claude Sonnet 4.5 with extended thinking to check **49 style rules** across 8 categories (writing, math, code, JAX, figures, references, links, admonitions) with **zero false positives**.
+Uses Claude Sonnet 5.5 with adaptive thinking to check **49 style rules** across 8 categories (writing, math, code, JAX, figures, references, links, admonitions) with **zero false positives**.
 
 ## Quick Start
 

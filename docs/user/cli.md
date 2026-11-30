@@ -63,8 +63,8 @@ qestyle lecture.md --dry-run
 # Write report to a custom path
 qestyle lecture.md -o custom-report.md
 
-# Use a specific model or temperature
-qestyle lecture.md --model claude-sonnet-4-5-20250929 --temperature 1.0
+# Use a specific model (default: claude-sonnet-5-5)
+qestyle lecture.md --model claude-opus-5-5
 
 # Check version
 qestyle --version

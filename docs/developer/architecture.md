@@ -82,7 +82,7 @@ The LLM coordination layer. Key architectural decisions:
    - `migrate`: Legacy pattern updates, treated as suggestions
 
 Key classes:
-- `AnthropicProvider` — Claude API wrapper with extended thinking and streaming fallback
+- `AnthropicProvider` — Claude API wrapper with adaptive thinking; always streams; a refusal raises `ModelRefusalError`
 - `StyleReviewer` — Main review orchestrator
 
 ### Prompt Construction (`reviewer.create_single_rule_prompt`)
@@ -123,7 +123,7 @@ Programmatically applies fixes to content:
 4. For each category:
    │  For each rule in category (in priority order):
    │     i.   Create focused prompt (prompt + single rule + content)
-   │     ii.  Send to Claude API (extended thinking)
+   │     ii.  Send to Claude API (adaptive thinking)
    │     iii. Parse response for violations
    │     iv.  If rule.type == 'rule': apply_fixes(content, violations)
    │     v.   Update content for next rule
@@ -162,11 +162,12 @@ This ensures simple fixes don't get confused by complex content, later rules see
 | Setting | Value |
 |---------|-------|
 | Provider | Anthropic |
-| Model | Claude Sonnet 4.5 (`claude-sonnet-4-5-20250929`) |
-| Extended Thinking | Enabled, 10,000 token budget |
-| Temperature | 1.0 (required for extended thinking) |
+| Model | Claude Sonnet 5.5 (`claude-sonnet-5-5`); any current model via `llm-model` |
+| Thinking | Adaptive, effort `high` (no fixed budget) |
+| Temperature | Not sent (current models reject custom sampling) |
 | Max Tokens | 64,000 output tokens |
-| Streaming | Automatic fallback for large requests |
+| Streaming | Always (required at this `max_tokens`) |
+| Failure handling | A refused or failed rule is a warning; a run where every rule fails raises |
 
 ### Extended Thinking
 

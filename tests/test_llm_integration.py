@@ -1,6 +1,6 @@
 """
 Integration tests for LLM-based style checking
-These tests make real API calls to Claude Sonnet 4.5 - run with pytest -m integration
+These tests make real API calls to Claude (default model claude-sonnet-5-5) - run with pytest -m integration
 """
 
 import sys
@@ -87,7 +87,7 @@ class TestLLMIntegration:
     
     def test_llm_can_detect_violations(self, test_categories):
         """Test that LLM can detect style violations in sample lecture"""
-        print(f"\n🤖 Testing with Claude Sonnet 4.5")
+        print(f"\n🤖 Testing with Claude Sonnet 5.5")
         print(f"📋 Categories: {test_categories}")
         
         # Create reviewer (api_key is read from environment by StyleReviewer)

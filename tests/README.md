@@ -47,7 +47,7 @@ Tests rule extraction, evaluation order, and prompt-file invariants:
 - End-to-end LLM style checking with sample lecture
 - Single-rule evaluation with real LLM providers
 - Markdown response format validation
-- Tests work with Claude Sonnet 4.5
+- Tests use the default model, Claude Sonnet 5.5
 
 **Note:** These tests are skipped by default (require API keys and cost money to run).
 

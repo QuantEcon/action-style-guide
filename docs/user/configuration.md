@@ -12,21 +12,21 @@ All configuration options for the GitHub Action and local CLI.
 |-------|-------------|----------|---------|
 | `mode` | Review mode: `single` or `bulk` | Yes | — |
 | `lectures-path` | Path to lectures directory | No | `lectures/` |
-| `anthropic-api-key` | Anthropic API key for Claude Sonnet 4.5 | Yes | — |
+| `anthropic-api-key` | Anthropic API key | Yes | — |
 | `github-token` | GitHub token for PR creation | Yes | — |
 | `comment-body` | Issue comment body (for single mode) | No | — |
-| `llm-model` | Specific Claude model to use | No | `claude-sonnet-4-5-20250929` |
+| `llm-model` | Specific Claude model to use (any current model, e.g. `claude-opus-5-5`) | No | `claude-sonnet-5-5` |
 | `rule-categories` | Comma-separated categories to check | No | All categories |
 | `create-pr` | Whether to create PR with fixes | No | `true` |
-| `temperature` | LLM temperature | No | `1` |
+| `temperature` | Ignored; kept so existing workflows keep working | No | `1` |
 
 ## LLM Model
 
-The action uses **Claude Sonnet 4.5** (`claude-sonnet-4-5-20250929`) with **extended thinking**:
+The action uses **Claude Sonnet 5.5** (`claude-sonnet-5-5`) with **adaptive thinking**; set `llm-model` to use another current model, such as `claude-opus-5-5` (about twice the price per token):
 
-- Extended thinking lets the model reason internally before responding, eliminating false positives (0% FP rate)
-- Requires `temperature=1.0` (Anthropic constraint for extended thinking)
-- Thinking budget: 10,000 tokens
+- Thinking lets the model reason internally before responding, which sharply reduced false positives in the v0.7.0 experiments
+- The model decides how much to think, at effort `high`
+- No `temperature` or thinking budget is sent: current models reject both
 - Minimal rule-agnostic prompt (~40 lines) + detailed rules (120–235 lines) per category
 
 ## Rule Types

@@ -18,7 +18,10 @@ classifiers = [
 ]
 # Core runtime dependency — the qestyle CLI only needs the Anthropic SDK.
 dependencies = [
-    "anthropic>=0.18.0",
+    # Capped below 1.0: 1.0.0 (2026-08-20) removed the `temperature` argument older
+    # versions of this tool sent, and 0.77.0 is the first release with `output_config`,
+    # which sets the thinking effort. A plain `pip install` must not float past these.
+    "anthropic>=0.77.0,<1",
 ]
 
 [project.optional-dependencies]

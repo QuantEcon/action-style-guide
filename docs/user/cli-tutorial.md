@@ -42,7 +42,7 @@ qestyle --version          # qestyle 0.7.2
 ```
 
 ```{note}
-Each category is one Claude call with extended thinking (temperature `1.0`), so
+Each rule is one Claude call with adaptive thinking, so
 output is **not deterministic** — the exact violations and counts shift slightly
 run to run. The numbers in this tutorial are illustrative.
 ```

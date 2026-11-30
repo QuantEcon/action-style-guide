@@ -54,7 +54,7 @@ export ANTHROPIC_API_KEY="your-key"
 pytest -m integration
 ```
 
-These tests make real Claude Sonnet 4.5 API calls and verify end-to-end functionality.
+These tests make real Claude API calls (default model `claude-sonnet-5-5`) and verify end-to-end functionality.
 
 ## Coverage
 
