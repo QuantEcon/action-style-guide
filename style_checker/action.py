@@ -310,7 +310,7 @@ def main():
                        help='Review mode: single lecture or bulk')
     parser.add_argument('--lectures-path', default='lectures/',
                        help='Path to lectures directory')
-    parser.add_argument('--llm-model', help='Specific Claude model (default: claude-sonnet-4-5-20250929)')
+    parser.add_argument('--llm-model', help='Specific Claude model (default: claude-sonnet-4-6)')
     parser.add_argument('--temperature', type=float, default=1.0,
                        help='LLM temperature (default: 1.0, required for extended thinking)')
     parser.add_argument('--rule-categories', default='',

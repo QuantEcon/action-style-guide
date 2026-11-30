@@ -1,5 +1,5 @@
 """
-LLM-based Style Checker using Claude Sonnet 4.5 with Extended Thinking
+LLM-based Style Checker using Claude Sonnet 4.6 with Extended Thinking
 Uses Markdown format for LLM responses (more reliable than JSON for long content)
 Applies fixes programmatically instead of relying on LLM-generated corrected content
 Uses markdown-based prompt templates for simplicity and maintainability
@@ -313,7 +313,7 @@ def parse_markdown_response(response: str) -> Dict[str, Any]:
 class AnthropicProvider:
     """Anthropic Claude provider with extended thinking
     
-    Uses Claude Sonnet 4.5 (claude-sonnet-4-5-20250929) by default.
+    Uses Claude Sonnet 4.6 (claude-sonnet-4-6) by default.
     Extended thinking lets the model reason internally before responding,
     which dramatically reduces false positives (0% vs ~43% without).
     
@@ -323,7 +323,7 @@ class AnthropicProvider:
     For latest models and limits, see: https://docs.anthropic.com/en/docs/about-claude/models
     """
     
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-5-20250929",
+    def __init__(self, api_key: str, model: str = "claude-sonnet-4-6",
                  temperature: float = 1.0, thinking_budget: int = 10000):
         self.api_key = api_key
         self.model = model
@@ -375,16 +375,16 @@ class AnthropicProvider:
 
 
 class StyleReviewer:
-    """Main style reviewer using Claude Sonnet 4.5 with extended thinking"""
+    """Main style reviewer using Claude Sonnet 4.6 with extended thinking"""
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None,
                  temperature: float = 1.0, thinking_budget: int = 10000):
         """
-        Initialize reviewer with Claude Sonnet 4.5
+        Initialize reviewer with Claude Sonnet 4.6
         
         Args:
             api_key: Anthropic API key (or will use ANTHROPIC_API_KEY environment variable)
-            model: Specific Claude model to use (default: claude-sonnet-4-5-20250929)
+            model: Specific Claude model to use (default: claude-sonnet-4-6)
             temperature: LLM temperature (must be 1.0 for extended thinking)
             thinking_budget: Max tokens for internal reasoning (default: 10000)
         """
@@ -431,6 +431,8 @@ class StyleReviewer:
         current_content = content  # Track the evolving content as fixes are applied
         original_content = content  # Snapshot before any rules run
         fix_log = []  # Track each applied fix with rule attribution
+        rules_tried = 0
+        rule_errors = []  # One entry per rule check that raised
         
         for category in categories:
             print(f"  📋 Checking {category} rules individually...")
@@ -446,6 +448,7 @@ class StyleReviewer:
                 rule_id = rule['rule_id']
                 rule_type = rule.get('rule_type', 'rule')  # 'rule' = auto-fix, 'style' = suggestion
                 print(f"    ⏳ Checking {rule_id}: {rule['title']} ({i}/{len(rules)}) [type: {rule_type}]")
+                rules_tried += 1
                 
                 try:
                     # Create focused prompt for this specific rule using CURRENT content
@@ -509,6 +512,13 @@ class StyleReviewer:
                     warning = f"Error checking {rule_id}: {str(e)}"
                     print(f"      ⚠️  {warning}")
                     all_warnings.append(warning)
+                    rule_errors.append(warning)
+        
+        # If every rule check raised, the review never ran: an SDK mismatch, a
+        # retired model, a bad key or an outage. Reporting "0 issues found" would
+        # be a false clean result, so fail the run instead.
+        if rules_tried and len(rule_errors) == rules_tried:
+            raise RuntimeError(f"All {rules_tried} rule checks failed: {rule_errors[0]}")
         
         # Combine all results
         combined_result = {

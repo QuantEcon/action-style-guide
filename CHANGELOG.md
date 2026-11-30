@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.7.4] - 2026-11-26
+## [0.7.4] - 2026-11-30
 
 ### Fixed
 
-- **Every rule check failed silently, reporting "0 issues found"** — `requirements.txt` and `pyproject.toml` required only `anthropic>=0.18.0`, so from 2026-10-21 a fresh install picked up `anthropic` 2.x. That release removed the `temperature` argument this version sends, so each rule raised `TypeError: Messages.create() got an unexpected keyword argument 'temperature'`. The per-rule error handler logged it as a warning and carried on, and the run reported a clean lecture without creating a PR. The dependency is now capped at `anthropic>=0.18.0,<1`. No other behaviour changes.
+- **Every rule check failed silently, reporting "0 issues found"** — `requirements.txt` and `pyproject.toml` required only `anthropic>=0.18.0`, so from 2026-08-20 a fresh install picked up `anthropic` 1.0.0 or later. Those releases removed the `temperature` argument this version sends, so each rule raised `TypeError: Messages.create() got an unexpected keyword argument 'temperature'`. The per-rule error handler logged it as a warning and carried on, and the run reported a clean lecture without creating a PR. Any clean result since 2026-08-20 is suspect. The dependency is now `anthropic>=0.47.0,<1`; 0.47.0 is the first release with the `thinking` argument this version also sends.
+- **A run in which every rule check fails now fails** — `review_lecture_single_rule` raises `RuntimeError("All N rule checks failed: …")` when no rule check succeeded, so single-lecture runs exit 1 instead of reporting 0 issues. That covers an SDK mismatch, a retired model, a bad key and an outage alike. A run in which only some rules fail still finishes and lists the failures as warnings.
+
+### Changed
+
+- **The default model is now `claude-sonnet-4-6`** — `claude-sonnet-4-5-20250929` retires on 2026-11-30, after which every request returns a 404 that the action would also have reported as a clean lecture. Sonnet 4.6 still accepts the `budget_tokens` thinking configuration this version sends. The prompts were tuned on Sonnet 4.5, so check a live run before relying on the results.
+- `pyproject.toml`'s package version now matches the release (it still read 0.7.0).
 
 ## [0.7.3] - 2026-11-16
 
