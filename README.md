@@ -110,9 +110,9 @@ Ensure these labels exist in your repository:
 
 ### LLM Model
 
-The action uses **Claude Sonnet 4.5** (`claude-sonnet-4-5-20250929`) with **extended thinking** by default:
-- Extended thinking lets the model reason internally before responding, eliminating false positives (0% FP rate)
-- Requires `temperature=1.0` (Anthropic constraint); thinking budget of 10,000 tokens
+The action uses **Claude Sonnet 5.5** (`claude-sonnet-5-5`) with **adaptive thinking** by default; set `llm-model` to use another current model, such as `claude-opus-5-5`:
+- Thinking lets the model reason internally before responding, which sharply reduced false positives in the v0.7.0 experiments
+- The model decides how much to think, at effort `high`; no `temperature` or thinking budget is sent, because current models reject them
 - Minimal rule-agnostic prompt (~40 lines) + detailed rules (120-235 lines) per category
 - See [docs/testing-extended-thinking.md](docs/testing-extended-thinking.md) for experiment results
 
@@ -251,8 +251,8 @@ qestyle lecture.md --dry-run
 # Write report to a custom path
 qestyle lecture.md -o custom-report.md
 
-# Use a specific model or temperature (default: 1.0 for extended thinking)
-qestyle lecture.md --model claude-sonnet-4-5-20250929 --temperature 1.0
+# Use a specific model (default: claude-sonnet-5-5)
+qestyle lecture.md --model claude-opus-5-5
 ```
 
 ### Output

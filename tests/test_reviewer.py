@@ -2,9 +2,12 @@
 Tests for reviewer.py — extract_individual_rules() and RULE_EVALUATION_ORDER
 """
 
+import pytest
+
 from style_checker.reviewer import (
     extract_individual_rules,
     RULE_EVALUATION_ORDER,
+    StyleReviewer,
 )
 from style_checker.prompt_loader import PromptLoader
 
@@ -154,3 +157,45 @@ class TestRuleTypeCounts:
             if r['rule_type'] == 'migrate'
         )
         assert count == 4
+
+
+class _FailingProvider:
+    """Stands in for AnthropicProvider: every call raises, or every call after the first."""
+
+    def __init__(self, fail_all=True):
+        self.fail_all = fail_all
+        self.calls = 0
+
+    def check_single_rule(self, prompt):
+        self.calls += 1
+        if self.fail_all or self.calls > 1:
+            raise TypeError("Messages.create() got an unexpected keyword argument 'temperature'")
+        return {'violations': []}
+
+
+class TestEveryRuleCheckFailing:
+    """A review in which every rule check raised must fail, never report 0 issues."""
+
+    LECTURE = "# Title\n\nSome text.\n"
+
+    def _reviewer(self, provider):
+        reviewer = StyleReviewer(api_key="test-key")
+        reviewer.provider = provider
+        return reviewer
+
+    def test_every_rule_failing_raises(self):
+        reviewer = self._reviewer(_FailingProvider(fail_all=True))
+        n = len(extract_individual_rules('writing'))
+        with pytest.raises(RuntimeError, match=rf"All {n} rule checks failed: .*temperature"):
+            reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')
+
+    def test_partial_failure_still_returns_a_result(self):
+        reviewer = self._reviewer(_FailingProvider(fail_all=False))
+        result = reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')
+        n = len(extract_individual_rules('writing'))
+        assert len(result['warnings']) == n - 1
+
+    def test_no_rules_tried_does_not_raise(self):
+        reviewer = self._reviewer(_FailingProvider(fail_all=True))
+        result = reviewer.review_lecture_single_rule(self.LECTURE, ['no-such-category'], 'test')
+        assert result['issues_found'] == 0
