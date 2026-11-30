@@ -253,13 +253,13 @@ Categories:
     parser.add_argument(
         "--model",
         default=None,
-        help="Claude model to use (default: claude-sonnet-4-6)",
+        help="Claude model to use (default: claude-sonnet-5-5; e.g. claude-opus-5-5)",
     )
     parser.add_argument(
         "--temperature",
         type=float,
         default=1.0,
-        help="LLM temperature (default: 1.0, required for extended thinking)",
+        help="Ignored: current Claude models reject custom sampling settings (kept for compatibility)",
     )
     parser.add_argument(
         "--version",

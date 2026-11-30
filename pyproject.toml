@@ -17,7 +17,7 @@ classifiers = [
     "Topic :: Text Processing :: Markup :: Markdown",
 ]
 dependencies = [
-    "anthropic>=0.47.0,<1",
+    "anthropic>=0.77.0,<1",
 ]
 
 [project.scripts]
