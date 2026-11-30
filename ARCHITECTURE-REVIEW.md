@@ -120,13 +120,20 @@ verified: **a fresh `pip install` of the CLI is broken today.**
 
 **U1. The documented CLI install is broken today (verified).**
 `pyproject.toml` says only `anthropic>=0.18.0`. `pip install git+https://github.com/QuantEcon/action-style-guide.git`
-(the README's Quick Start) now resolves `anthropic` 2.14.0. That SDK targets API version
-`2026-10-21`, which removed `temperature`, so `Messages.create()` no longer accepts the argument. I
-installed 2.14.0 in an isolated environment and ran the project's own `StyleReviewer` against a mock
-transport. The first rule aborts with
-`TypeError: Messages.create() got an unexpected keyword argument 'temperature'`. The GitHub Action
-and CI are shielded because `uv sync --frozen` uses the lockfile, which pins 0.104.1. That is also
+(the README's Quick Start) now resolves `anthropic` 2.14.0. `Messages.create()` stopped accepting
+`temperature` in 1.0.0 (2026-08-20), so every 1.x and 2.x release breaks this call. I installed 2.14.0
+in an isolated environment and ran the project's own `StyleReviewer` against a mock transport. The
+first rule aborts with
+`TypeError: Messages.create() got an unexpected keyword argument 'temperature'`. `main`'s Action
+and CI are shielded because `uv sync --frozen` uses the lockfile, which pins 0.104.1; that is also
 why CI is green.
+
+**The live consumer is not shielded.** `lecture-python-advanced.myst` pins `@v0.7.3`, which predates
+the lockfile and runs `pip install -r requirements.txt`. Its per-rule `except Exception` turns each
+`TypeError` into a warning, so since 2026-08-20 every run there has reported a clean lecture.
+Separately, the default model `claude-sonnet-4-5-20250929` retires on 2026-11-30 (a 404 on every
+call, with the same false-clean result). Both are fixed for that consumer by the v0.7.4 patch,
+QuantEcon/action-style-guide#31, which also fails a run in which every rule check errored.
 *Fix now:* either cap `anthropic<1` in `pyproject.toml`, or (better) migrate the call: drop
 `temperature`, move to a current model with adaptive thinking + `effort`, and stream with
 `get_final_message()`. Add a CI job that resolves the *latest* allowed dependencies so this class of
