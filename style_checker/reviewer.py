@@ -1,9 +1,9 @@
 """
-LLM-based Style Checker using Claude Sonnet 4.5 with Extended Thinking
+LLM-based Style Checker using Claude Sonnet 5.5 with adaptive thinking
 Uses Markdown format for LLM responses (more reliable than JSON for long content)
 Applies fixes programmatically instead of relying on LLM-generated corrected content
 Uses markdown-based prompt templates for simplicity and maintainability
-Extended thinking lets Claude reason internally before responding, eliminating false positives
+Thinking lets Claude reason internally before responding, which sharply reduces false positives
 """
 
 import os
@@ -317,20 +317,29 @@ def parse_markdown_response(response: str) -> Dict[str, Any]:
     return result
 
 
+class ModelRefusalError(Exception):
+    """The model declined the request (stop_reason "refusal"), so no review came back."""
+
+
 class AnthropicProvider:
-    """Anthropic Claude provider with extended thinking
-    
-    Uses Claude Sonnet 4.5 (claude-sonnet-4-5-20250929) by default.
-    Extended thinking lets the model reason internally before responding,
-    which dramatically reduces false positives (0% vs ~43% without).
-    
-    Extended thinking requires temperature=1.0 (Anthropic constraint).
-    The thinking budget controls how much internal reasoning the model does.
-    
+    """Anthropic Claude provider with adaptive thinking
+
+    Uses Claude Sonnet 5.5 (claude-sonnet-5-5) by default; any current model
+    works, for example claude-opus-5-5. Thinking lets the model reason before it
+    answers, which cut false positives sharply in the v0.7.0 experiments.
+
+    Current models decide how much to think ("adaptive" thinking), and `effort`
+    sets how hard they try. They reject a fixed `budget_tokens` budget and
+    non-default sampling settings, so neither is sent. `temperature` and
+    `thinking_budget` are still accepted, so existing callers keep working, but
+    they are ignored.
+
     For latest models and limits, see: https://docs.anthropic.com/en/docs/about-claude/models
     """
-    
-    # Per-request HTTP timeout for Anthropic API calls. With extended thinking + a
+
+    DEFAULT_MODEL = "claude-sonnet-5-5"
+    DEFAULT_EFFORT = "high"
+    # Per-request HTTP timeout for Anthropic API calls. With thinking and a
     # large lecture this can take a minute or two; 5 minutes is generous without
     # being open-ended. Without this, a hung connection would block the action up
     # to the GitHub-Actions job timeout (6h by default).
@@ -339,12 +348,14 @@ class AnthropicProvider:
     # uses exponential backoff between attempts.
     MAX_RETRIES = 3
 
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-5-20250929",
-                 temperature: float = 1.0, thinking_budget: int = 10000):
+    def __init__(self, api_key: str, model: str = DEFAULT_MODEL,
+                 temperature: float = 1.0, thinking_budget: int = 10000,
+                 effort: str = DEFAULT_EFFORT):
         self.api_key = api_key
         self.model = model
-        self.temperature = temperature  # Must be 1.0 for extended thinking
-        self.thinking_budget = thinking_budget
+        self.temperature = temperature  # Ignored: current models reject non-default sampling
+        self.thinking_budget = thinking_budget  # Ignored: current models reject budget_tokens
+        self.effort = effort
         # `anthropic` is a required dep declared in pyproject.toml and imported at
         # module top; if it's missing the module fails to import long before we get
         # here, so no need to wrap construction in try/except ImportError.
@@ -353,59 +364,49 @@ class AnthropicProvider:
             timeout=self.REQUEST_TIMEOUT_SECONDS,
             max_retries=self.MAX_RETRIES,
         )
-    
+
     def check_single_rule(self, prompt: str) -> Dict[str, Any]:
-        """Check a single rule using provided prompt with extended thinking"""
+        """Check a single rule using the provided prompt, with adaptive thinking"""
         api_kwargs = dict(
             model=self.model,
             max_tokens=64000,
-            temperature=self.temperature,
             messages=[{"role": "user", "content": prompt}],
-            thinking={
-                "type": "enabled",
-                "budget_tokens": self.thinking_budget,
-            },
+            thinking={"type": "adaptive"},
+            output_config={"effort": self.effort},
         )
-        
-        # Try non-streaming first, fall back to streaming if required
-        try:
-            response = self.client.messages.create(**api_kwargs)
-            full_response = ""
-            for block in response.content:
-                if block.type == "text":
-                    full_response = block.text
-        except Exception as e:
-            # If we get the streaming error, use streaming
-            if "Streaming is required" in str(e) or "10 minutes" in str(e):
-                full_response = ""
-                with self.client.messages.stream(**api_kwargs) as stream:
-                    for event in stream:
-                        # Only extract text blocks — thinking blocks are internal
-                        # reasoning and not needed in the final response
-                        if hasattr(event, 'type') and event.type == 'content_block_delta':
-                            if hasattr(event.delta, 'text'):
-                                full_response += event.delta.text
-            else:
-                # Re-raise if it's a different error
-                raise
-        
+
+        # Always stream: with max_tokens this high the SDK refuses a
+        # non-streaming request.
+        with self.client.messages.stream(**api_kwargs) as stream:
+            message = stream.get_final_message()
+
+        # A refused request has no review text. Parsing it would report the rule
+        # as clean, so count it as a failed check instead.
+        if message.stop_reason == "refusal":
+            raise ModelRefusalError("The model refused the request (stop_reason: refusal)")
+
+        # Only text blocks carry the review; thinking blocks are internal reasoning.
+        full_response = "".join(block.text for block in message.content if block.type == "text")
+
         # Parse the Markdown response
         return parse_markdown_response(full_response)
 
 
 class StyleReviewer:
-    """Main style reviewer using Claude Sonnet 4.5 with extended thinking"""
+    """Main style reviewer using Claude Sonnet 5.5 with adaptive thinking"""
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None,
-                 temperature: float = 1.0, thinking_budget: int = 10000):
+                 temperature: float = 1.0, thinking_budget: int = 10000,
+                 effort: str = AnthropicProvider.DEFAULT_EFFORT):
         """
-        Initialize reviewer with Claude Sonnet 4.5
+        Initialize reviewer with Claude Sonnet 5.5
         
         Args:
             api_key: Anthropic API key (or will use ANTHROPIC_API_KEY environment variable)
-            model: Specific Claude model to use (default: claude-sonnet-4-5-20250929)
-            temperature: LLM temperature (must be 1.0 for extended thinking)
-            thinking_budget: Max tokens for internal reasoning (default: 10000)
+            model: Specific Claude model to use (default: claude-sonnet-5-5)
+            temperature: Ignored; kept so existing callers keep working
+            thinking_budget: Ignored; kept so existing callers keep working
+            effort: How hard the model works on each rule (default: high)
         """
         self.provider_name = 'claude'
         
@@ -416,11 +417,14 @@ class StyleReviewer:
         if not api_key:
             raise ValueError("No API key provided. Set ANTHROPIC_API_KEY environment variable or pass api_key parameter")
         
-        # Initialize Claude provider with extended thinking
-        if model:
-            self.provider = AnthropicProvider(api_key, model, temperature=temperature, thinking_budget=thinking_budget)
-        else:
-            self.provider = AnthropicProvider(api_key, temperature=temperature, thinking_budget=thinking_budget)
+        # Initialize Claude provider with adaptive thinking
+        self.provider = AnthropicProvider(
+            api_key,
+            model or AnthropicProvider.DEFAULT_MODEL,
+            temperature=temperature,
+            thinking_budget=thinking_budget,
+            effort=effort,
+        )
     
     def review_lecture_single_rule(
         self,
@@ -450,6 +454,8 @@ class StyleReviewer:
         current_content = content  # Track the evolving content as fixes are applied
         original_content = content  # Snapshot before any rules run
         fix_log = []  # Track each applied fix with rule attribution
+        rules_tried = 0
+        rule_errors = []  # One entry per rule check that failed
         
         for category in categories:
             print(f"  📋 Checking {category} rules individually...")
@@ -465,6 +471,7 @@ class StyleReviewer:
                 rule_id = rule['rule_id']
                 rule_type = rule.get('rule_type', 'rule')  # 'rule' = auto-fix, 'style' = suggestion
                 print(f"    ⏳ Checking {rule_id}: {rule['title']} ({i}/{len(rules)}) [type: {rule_type}]")
+                rules_tried += 1
                 
                 try:
                     # Create focused prompt for this specific rule using CURRENT content
@@ -524,15 +531,22 @@ class StyleReviewer:
                     else:
                         print(f"      ✓ No violations")
                         
-                except anthropic.APIError as e:
-                    # Recoverable: rate limits, transient 5xx, single-call timeouts.
-                    # Log per-rule but keep checking other rules.
+                except (anthropic.APIError, ModelRefusalError) as e:
+                    # Recoverable: rate limits, transient 5xx, single-call timeouts,
+                    # a refused request. Log per-rule but keep checking other rules.
                     warning = f"API error checking {rule_id}: {e}"
                     print(f"      ⚠️  {warning}")
                     all_warnings.append(warning)
+                    rule_errors.append(warning)
                 # Any other exception (AttributeError, KeyError, TypeError, ...) is
                 # a programmer bug — let it bubble up so the action fails loudly
                 # instead of silently reporting "0 issues found" for a broken run.
+
+        # If every rule check failed, the review never ran: a retired model, a
+        # bad key or an outage. Reporting "0 issues found" would be a false clean
+        # result, so fail the run instead.
+        if rules_tried and len(rule_errors) == rules_tried:
+            raise RuntimeError(f"All {rules_tried} rule checks failed: {rule_errors[0]}")
 
         # Combine all results
         combined_result = {

@@ -63,9 +63,9 @@ action-style-guide/
 ## Key Technical Decisions
 
 ### LLM Architecture
-- **Single model**: Claude Sonnet 4.5 only (no model switching complexity)
-- **Extended thinking**: Model reasons internally (10K token budget) before outputting, eliminating false positives
-- **Temperature 1.0**: Required by Anthropic for extended thinking
+- **Default model**: Claude Sonnet 5.5 (`claude-sonnet-5-5`); any current model works via `llm-model`
+- **Adaptive thinking**: The model decides how much to reason (effort `high`) before outputting, which keeps false positives low
+- **No temperature or thinking budget**: Current models reject both, so neither is sent
 - **Sequential rule processing**: Process one rule at a time within each category, apply fixes between each
 - **Sequential category processing**: Process categories one at a time, feed updated document to next category
 - **Minimal prompt**: Rule-agnostic ~40-line prompt (identity + task + format template)

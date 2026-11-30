@@ -4,6 +4,8 @@ Tests for reviewer.py — extract_individual_rules() and RULE_EVALUATION_ORDER
 
 from pathlib import Path
 
+import pytest
+
 import style_checker
 from style_checker.categories import VALID_CATEGORIES
 from style_checker.reviewer import (
@@ -192,3 +194,66 @@ class TestRuleTypeCounts:
             if r['rule_type'] == 'migrate'
         )
         assert count == 4
+
+
+class _FailingProvider:
+    """Stands in for AnthropicProvider: every call fails, or every call after the first."""
+
+    def __init__(self, error, fail_all=True):
+        self.error = error
+        self.fail_all = fail_all
+        self.calls = 0
+
+    def check_single_rule(self, prompt):
+        self.calls += 1
+        if self.fail_all or self.calls > 1:
+            raise self.error
+        return {'violations': []}
+
+
+def _api_error():
+    """A recoverable API error, as a retired model or an outage produces."""
+    import anthropic
+    import httpx
+    return anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+
+
+class TestEveryRuleCheckFailing:
+    """A review in which every rule check failed must fail, never report 0 issues."""
+
+    LECTURE = "# Title\n\nSome text.\n"
+
+    def _reviewer(self, provider):
+        from style_checker.reviewer import StyleReviewer
+        reviewer = StyleReviewer(api_key="test-key")
+        reviewer.provider = provider
+        return reviewer
+
+    def test_every_rule_failing_raises(self):
+        reviewer = self._reviewer(_FailingProvider(_api_error()))
+        n = len(extract_individual_rules('writing'))
+        with pytest.raises(RuntimeError, match=rf"All {n} rule checks failed: .*Connection error"):
+            reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')
+
+    def test_every_rule_refused_raises(self):
+        from style_checker.reviewer import ModelRefusalError
+        reviewer = self._reviewer(_FailingProvider(ModelRefusalError("refused")))
+        n = len(extract_individual_rules('writing'))
+        with pytest.raises(RuntimeError, match=rf"All {n} rule checks failed"):
+            reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')
+
+    def test_partial_failure_still_returns_a_result(self):
+        reviewer = self._reviewer(_FailingProvider(_api_error(), fail_all=False))
+        result = reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')
+        n = len(extract_individual_rules('writing'))
+        assert len(result['warnings']) == n - 1
+
+    def test_no_rules_tried_does_not_raise(self):
+        reviewer = self._reviewer(_FailingProvider(_api_error()))
+        result = reviewer.review_lecture_single_rule(self.LECTURE, ['no-such-category'], 'test')
+        assert result['issues_found'] == 0
+
+    def test_programmer_errors_still_bubble_up(self):
+        reviewer = self._reviewer(_FailingProvider(TypeError("bug")))
+        with pytest.raises(TypeError):
+            reviewer.review_lecture_single_rule(self.LECTURE, ['writing'], 'test')

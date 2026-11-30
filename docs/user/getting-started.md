@@ -9,7 +9,7 @@ This guide walks you through setting up the QuantEcon Style Guide Checker for yo
 ## Prerequisites
 
 - A GitHub repository containing MyST Markdown lecture files
-- An [Anthropic API key](https://console.anthropic.com/) for Claude Sonnet 4.5
+- An [Anthropic API key](https://console.anthropic.com/)
 
 ## Setup
 
@@ -54,7 +54,7 @@ The job runs only when the comment, or the issue, that mentions `@qe-style-check
 
 In your repository, go to **Settings → Secrets and variables → Actions** and add:
 
-- `ANTHROPIC_API_KEY` — Your Anthropic API key for Claude Sonnet 4.5
+- `ANTHROPIC_API_KEY` — Your Anthropic API key
 - `GITHUB_TOKEN` — Automatically provided by GitHub Actions (no setup needed)
 
 ### 3. Configure Labels
